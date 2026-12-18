@@ -1,7 +1,10 @@
 <main class="home main-content">
   <section class="hero">
-    <h1>Hey.</h1>
-    <p class="hero-subtitle">Welcome to my corner of the internet.</p>
+    <h1>Hey.<br />I’m Jamal.</h1>
+    <p class="hero-subtitle">
+      Welcome to my corner of the internet. Here’s what I’m building, what I’m into, and a few
+      opinions along the way.
+    </p>
   </section>
 
   <section class="home-nav" aria-label="Explore this site">

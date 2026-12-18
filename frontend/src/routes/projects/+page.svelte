@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { marked } from 'marked';
+  import Invitation from '$lib/components/Invitation.svelte';
   import { getLoreSource, getProjectLoreSlug, loreFileExists, type LoreSource } from '$lib/data/loreSources';
 
   type Project = {
@@ -201,7 +202,7 @@
             <a href={selectedProject.githubUrl} target="_blank" rel="noreferrer">GitHub repo</a>
           {/if}
           {#if selectedLoreSource}
-            <a class="project-detail__lore-link" href={`/lore/${selectedLoreSource.slug}`}>lore?</a>
+            <Invitation href={`/lore/${selectedLoreSource.slug}`} prompt="What’s the story behind the name?" ariaLabel={`Read the lore behind ${selectedProject.title}`}>lore?</Invitation>
           {/if}
         </div>
 
@@ -394,17 +395,6 @@
 
   .project-detail__links a {
     overflow-wrap: anywhere;
-  }
-
-  .project-detail__lore-link {
-    color: var(--accent);
-    font-family: var(--font-mono);
-    text-decoration: underline;
-    text-decoration-style: dotted;
-  }
-
-  .project-detail__lore-link:hover {
-    text-decoration-style: solid;
   }
 
   .project-readme {

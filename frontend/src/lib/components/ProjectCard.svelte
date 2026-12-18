@@ -1,5 +1,6 @@
 <script lang="ts">
   import { marked } from 'marked';
+  import Invitation from './Invitation.svelte';
   type ProjectCard = {
     title: string;
     description: string;
@@ -150,12 +151,13 @@ function rewriteImageSrc(html: string, baseUrl: string | null): string {
       {/if}
       <div class="card__footer">
         {#if loreSlug}
-          <a
+          <Invitation
             href={`/lore/${loreSlug}`}
-            class="card__lore-link"
+            prompt="What’s the story behind the name?"
+            ariaLabel={`Read the lore behind ${title}`}
           >
             lore?
-          </a>
+          </Invitation>
         {/if}
       </div>
     </div>
@@ -224,19 +226,6 @@ function rewriteImageSrc(html: string, baseUrl: string | null): string {
     display: flex;
     justify-content: flex-start;
     align-items: center;
-  }
-
-  .card__lore-link {
-    font-size: .85rem;
-    font-family: var(--font-mono);
-    text-transform: lowercase;
-    color: var(--accent);
-    text-decoration: underline;
-    text-decoration-style: dotted;
-  }
-
-  .card__lore-link:hover {
-    text-decoration-style: solid;
   }
 
   .card__toggle {

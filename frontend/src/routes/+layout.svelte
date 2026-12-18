@@ -2,6 +2,16 @@
   import '../global.css';
   import favicon from '$lib/assets/favicon.svg';
   import Sidebar from '$lib/components/Sidebar.svelte';
+  import { onMount } from 'svelte';
+  import type { Snippet } from 'svelte';
+  import PhotoEditor from '$lib/components/PhotoEditor.svelte';
+  import { providePhotoEditor, type PhotoEditorState } from '$lib/photo-editor-context';
+  import { photoManifest, subscribeToPhotoChanges } from '$lib/photo-manifest';
+
+  let { children }: { children: Snippet } = $props();
+  const photoEditor = $state<PhotoEditorState>({ enabled: false, request: null, manifest: photoManifest });
+  providePhotoEditor(photoEditor);
+  onMount(() => subscribeToPhotoChanges((manifest) => { photoEditor.manifest = manifest; }));
 
   const sections = [
     { path: '/', label: 'Home' },
@@ -19,8 +29,7 @@
 <main class="page">
   <div class="page-inner">
     <div class="content">
-      <!-- This is where +page.svelte (and nested routes) render -->
-      <slot />
+      {@render children()}
     </div>
 
     <aside class="sidebar-wrapper">
@@ -28,6 +37,8 @@
     </aside>
   </div>
 </main>
+
+{#if import.meta.env.DEV}<PhotoEditor />{/if}
 
 <style>
   .page {
