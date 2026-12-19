@@ -4,7 +4,7 @@
 
 ## Local photo authoring
 
-The About page has two numbered photo placeholders. Run `npm ci` in `frontend/`,
+The About page has three numbered photo placeholders. Run `npm ci` in `frontend/`,
 then start or restart `npm run dev` and enable **Photo mode** to choose photos
 from `frontend/src/lib/assets/photos/`. The editor is local-only; it is not
 included in production. Your existing SSH localhost forward works with the same

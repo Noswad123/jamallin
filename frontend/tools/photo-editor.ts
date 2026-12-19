@@ -7,19 +7,28 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
 import type { Plugin } from 'vite';
-import type { PhotoAssignment, PhotoManifest, SourcePhoto } from '../src/lib/photo-types.ts';
+import type {
+	PublishedPhoto,
+	PhotoAssignment,
+	PhotoManifest,
+	SourcePhoto
+} from '../src/lib/photo-types.ts';
 import { photoSlotNames } from '../src/lib/photo-slots.ts';
 
 const originals = 'src/lib/assets/photos';
 const slotOutput = 'static/images/slots';
 const manifestPath = 'src/lib/photo-assignments.json';
-const sourceIdPattern = /^[a-f0-9]{64}$/;
+const sourceIdPattern = /^[a-f0-9]{64}(?![\s\S])/;
 const decodeOptions = { limitInputPixels: 50_000_000 };
 const hash = (data: Buffer) => createHash('sha256').update(data).digest('hex').slice(0, 16);
-const canonicalSrc = (slot: number, data: Buffer) =>
-	`/images/slots/${photoSlotNames[slot]}.webp?v=${hash(data)}`;
-const canonicalPath = (slot: number) => `${slotOutput}/${photoSlotNames[slot]}.webp`;
-const imagePath = (src: string) => `static${src.split('?')[0]}`;
+type Variant = 'primary' | 'real';
+const filename = (slot: number, variant: Variant) =>
+	`${photoSlotNames[slot]}${variant === 'real' ? '-real' : ''}`;
+const canonicalSrc = (slot: number, data: Buffer, variant: Variant) =>
+	`/images/slots/${filename(slot, variant)}.webp?v=${hash(data)}`;
+const canonicalPath = (slot: number, variant: Variant) =>
+	`${slotOutput}/${filename(slot, variant)}.webp`;
+const variants: Variant[] = ['primary', 'real'];
 
 class HttpError extends Error {
 	status: number;
@@ -40,11 +49,16 @@ function validSlot(value: unknown): value is number {
 function validWidth(value: unknown): value is number {
 	return Number.isInteger(value) && Number(value) >= 320 && Number(value) <= 3840;
 }
-function validAssignment(value: unknown): value is PhotoAssignment {
+function validPublishedPhoto(
+	value: unknown,
+	slot: number,
+	variant: Variant
+): value is PublishedPhoto {
 	return (
 		object(value) &&
 		typeof value.src === 'string' &&
-		/^\/images\/slots\/[a-z0-9-]+\.webp\?v=[a-f0-9]{16}$/.test(value.src) &&
+		/^\/images\/slots\/[a-z0-9-]+\.webp\?v=[a-f0-9]{16}(?![\s\S])/.test(value.src) &&
+		value.src.split('?')[0] === `/images/slots/${filename(slot, variant)}.webp` &&
 		typeof value.alt === 'string' &&
 		value.alt.length <= 500 &&
 		Number.isInteger(value.width) &&
@@ -53,8 +67,16 @@ function validAssignment(value: unknown): value is PhotoAssignment {
 		Number(value.height) > 0 &&
 		typeof value.sourceId === 'string' &&
 		sourceIdPattern.test(value.sourceId) &&
-		typeof value.filename === 'string' &&
+		value.filename === filename(slot, variant) &&
 		validWidth(value.maxWidth)
+	);
+}
+function validAssignment(value: unknown, slot: number): value is PhotoAssignment {
+	return (
+		validPublishedPhoto(value, slot, 'primary') &&
+		(!Object.hasOwn(value, 'real') ||
+			(validPublishedPhoto((value as PhotoAssignment).real, slot, 'real') &&
+				!Object.hasOwn((value as PhotoAssignment).real!, 'real')))
 	);
 }
 
@@ -69,7 +91,7 @@ export function createPhotoEditor(
 	let sourceScan: Promise<SourceIndex> | undefined;
 	let sourceIndexExpires = 0;
 	const renderedCache = new Map<
-		number,
+		string,
 		{ sourceHash: string; maxWidth: number; data: Buffer; width: number; height: number }
 	>();
 
@@ -120,9 +142,7 @@ export function createPhotoEditor(
 				([key, assignment]) =>
 					!validSlot(Number(key)) ||
 					String(Number(key)) !== key ||
-					!validAssignment(assignment) ||
-					imagePath(assignment.src) !== canonicalPath(Number(key)) ||
-					assignment.filename !== photoSlotNames[Number(key)]
+					!validAssignment(assignment, Number(key))
 			)
 		) {
 			throw new Error('Invalid photo manifest; repair it before saving');
@@ -259,18 +279,26 @@ export function createPhotoEditor(
 			await unlink(temporary).catch(() => {});
 		}
 	}
-	async function ownedOutput(slot: number, assignment: PhotoAssignment | undefined) {
-		const data = await optionalRead(canonicalPath(slot));
-		if (data && (!assignment || assignment.src !== canonicalSrc(slot, data)))
+	async function ownedOutput(
+		slot: number,
+		assignment: PublishedPhoto | undefined,
+		variant: Variant
+	) {
+		const data = await optionalRead(canonicalPath(slot, variant));
+		if (data && (!assignment || assignment.src !== canonicalSrc(slot, data, variant)))
 			throw new HttpError(409, 'Slot output exists but is not owned by this assignment');
 		return data;
 	}
-	async function removableOutput(previous: PhotoAssignment | undefined, slot: number) {
+	async function removableOutput(
+		previous: PublishedPhoto | undefined,
+		slot: number,
+		variant: Variant
+	) {
 		if (!previous) return;
-		const relative = canonicalPath(slot);
+		const relative = canonicalPath(slot, variant);
 		try {
 			const data = await optionalRead(relative);
-			if (data && previous.src === canonicalSrc(slot, data)) return data;
+			if (data && previous.src === canonicalSrc(slot, data, variant)) return data;
 		} catch (error) {
 			// A replacement symlink is not our export and must never be deleted.
 			if (
@@ -283,29 +311,62 @@ export function createPhotoEditor(
 			throw error;
 		}
 	}
+	type OutputChange = { relative: string; before: Buffer | undefined; after: Buffer | undefined };
+	async function publish(current: PhotoManifest, changes: OutputChange[]) {
+		const applied: OutputChange[] = [];
+		try {
+			for (const change of changes) {
+				if (
+					(!change.before && !change.after) ||
+					(change.before && change.after && change.before.equals(change.after))
+				)
+					continue;
+				if (change.after) await put(change.relative, change.after, !!change.before);
+				else await unlink(await safePath(change.relative));
+				applied.push(change);
+			}
+			await persist(current);
+		} catch (error) {
+			const failures: unknown[] = [];
+			for (const change of applied.reverse()) {
+				try {
+					if (change.before) await put(change.relative, change.before, !!change.after);
+					else await unlink(await safePath(change.relative));
+				} catch (rollbackError) {
+					failures.push(rollbackError);
+				}
+			}
+			if (failures.length)
+				throw new AggregateError([error, ...failures], 'Photo publication and rollback failed');
+			throw error;
+		}
+	}
 	async function resetSlot(input: unknown, empty: boolean) {
 		if (!object(input) || !validSlot(input.slot)) throw new HttpError(400, 'Invalid slot');
 		const slot = input.slot;
 		return serialized(async () => {
 			const current = await manifest();
 			const previous = current.slots[String(slot)];
-			const previousData = await removableOutput(previous, slot);
+			const changes: OutputChange[] = [];
+			for (const variant of variants) {
+				changes.push({
+					relative: canonicalPath(slot, variant),
+					before: await removableOutput(
+						variant === 'primary' ? previous : previous?.real,
+						slot,
+						variant
+					),
+					after: undefined
+				});
+			}
 			delete current.slots[String(slot)];
 			if (empty) {
 				current.emptySlots ??= [];
 				if (!current.emptySlots.includes(slot)) current.emptySlots.push(slot);
 			} else if (current.emptySlots)
 				current.emptySlots = current.emptySlots.filter((id) => id !== slot);
-			// Do not publish a successful clear while an owned export remains.
-			// If manifest publication fails, restore the exact previous bytes.
-			if (previousData) await unlink(await safePath(canonicalPath(slot)));
-			try {
-				await persist(current);
-			} catch (error) {
-				if (previousData) await put(canonicalPath(slot), previousData, false);
-				throw error;
-			}
-			renderedCache.delete(slot);
+			await publish(current, changes);
+			for (const variant of variants) renderedCache.delete(`${slot}:${variant}`);
 			return { manifest: current };
 		});
 	}
@@ -333,55 +394,78 @@ export function createPhotoEditor(
 				typeof input.alt !== 'string' ||
 				input.alt.length > 500 ||
 				typeof input.sourceId !== 'string' ||
-				!sourceIdPattern.test(input.sourceId)
+				!sourceIdPattern.test(input.sourceId) ||
+				(Object.hasOwn(input, 'realSourceId') &&
+					input.realSourceId !== null &&
+					(typeof input.realSourceId !== 'string' || !sourceIdPattern.test(input.realSourceId)))
 			)
 				throw new HttpError(400, 'Invalid assignment');
 			const { slot, maxWidth, alt, sourceId } = input;
 			return serialized(async () => {
 				const current = await manifest();
-				const oldData = await ownedOutput(slot, current.slots[String(slot)]);
-				const sourceData = await source(sourceId);
-				const sourceHash = createHash('sha256').update(sourceData).digest('hex');
-				const cached = renderedCache.get(slot);
-				const { data, info } =
-					cached &&
-					cached.sourceHash === sourceHash &&
-					cached.maxWidth === maxWidth &&
-					oldData?.equals(cached.data)
-						? { data: cached.data, info: { width: cached.width, height: cached.height } }
-						: await sharp(sourceData, decodeOptions)
-								.rotate()
-								.resize({ width: maxWidth, withoutEnlargement: true })
-								.webp({ quality: 82 })
-								.toBuffer({ resolveWithObject: true });
-				const changed = !oldData?.equals(data);
-				if (changed) await put(canonicalPath(slot), data, !!oldData);
-				current.slots[String(slot)] = {
-					src: canonicalSrc(slot, data),
-					alt,
-					width: info.width,
-					height: info.height,
-					sourceId,
-					filename: photoSlotNames[slot],
-					maxWidth
-				};
-				if (current.emptySlots) current.emptySlots = current.emptySlots.filter((id) => id !== slot);
-				try {
-					await persist(current);
-				} catch (error) {
-					if (changed) {
-						if (oldData) await put(canonicalPath(slot), oldData, true);
-						else await unlink(await safePath(canonicalPath(slot)));
+				const previous = current.slots[String(slot)];
+				// Preflight both paths, then finish all decoding before publishing either export.
+				const oldData = new Map<Variant, Buffer | undefined>();
+				for (const variant of variants)
+					oldData.set(
+						variant,
+						await ownedOutput(slot, variant === 'primary' ? previous : previous?.real, variant)
+					);
+				const changes: OutputChange[] = [];
+				const cacheUpdates: typeof renderedCache = new Map();
+				let assignment: PhotoAssignment | undefined;
+				for (const variant of variants) {
+					const id = variant === 'primary' ? sourceId : input.realSourceId;
+					if (variant === 'real' && !Object.hasOwn(input, 'realSourceId')) {
+						if (previous?.real) assignment!.real = previous.real;
+						continue;
 					}
-					throw error;
+					const relative = canonicalPath(slot, variant);
+					const before = oldData.get(variant);
+					if (id === null) {
+						changes.push({ relative, before, after: undefined });
+						continue;
+					}
+					const sourceData = await source(id);
+					const sourceHash = createHash('sha256').update(sourceData).digest('hex');
+					const key = `${slot}:${variant}`;
+					const cached = renderedCache.get(key);
+					const { data, info } =
+						cached &&
+						cached.sourceHash === sourceHash &&
+						cached.maxWidth === maxWidth &&
+						before?.equals(cached.data)
+							? { data: cached.data, info: { width: cached.width, height: cached.height } }
+							: await sharp(sourceData, decodeOptions)
+									.rotate()
+									.resize({ width: maxWidth, withoutEnlargement: true })
+									.webp({ quality: 82 })
+									.toBuffer({ resolveWithObject: true });
+					const photo: PublishedPhoto = {
+						src: canonicalSrc(slot, data, variant),
+						alt,
+						width: info.width,
+						height: info.height,
+						sourceId: id as string,
+						filename: filename(slot, variant),
+						maxWidth
+					};
+					if (variant === 'primary') assignment = photo;
+					else assignment!.real = photo;
+					changes.push({ relative, before, after: data });
+					cacheUpdates.set(key, {
+						sourceHash,
+						maxWidth,
+						data,
+						width: info.width,
+						height: info.height
+					});
 				}
-				renderedCache.set(slot, {
-					sourceHash,
-					maxWidth,
-					data,
-					width: info.width,
-					height: info.height
-				});
+				current.slots[String(slot)] = assignment!;
+				if (current.emptySlots) current.emptySlots = current.emptySlots.filter((id) => id !== slot);
+				await publish(current, changes);
+				if (input.realSourceId === null) renderedCache.delete(`${slot}:real`);
+				for (const [key, value] of cacheUpdates) renderedCache.set(key, value);
 				return { manifest: current };
 			});
 		},

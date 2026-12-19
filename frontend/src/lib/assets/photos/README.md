@@ -11,4 +11,7 @@ TIFF, AVIF, HEIC/HEIF, BMP. Corrupt, unsupported, symlinked, and images above
 These are authoring inputs, not public imports. Only selected, optimized WebP
 exports in `static/images/slots/` should be published. Originals are ignored by Git
 and excluded from Docker/Cloud Build uploads by default; leave them local.
+For cyber/original pairs, keep both inputs here (for example `him-cyber.jpeg` and
+`him.jpg`), then explicitly select each variant in Photo mode. The editor exports
+the default and a matching `-real.webp`; both optimized exports are public.
 See [photo placements](../../../../../docs/guides/photo-placements.md).

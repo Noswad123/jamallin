@@ -1,4 +1,4 @@
-export interface PhotoAssignment {
+export interface PublishedPhoto {
 	src: string;
 	alt: string;
 	width: number;
@@ -6,6 +6,10 @@ export interface PhotoAssignment {
 	sourceId: string;
 	filename: string;
 	maxWidth: number;
+}
+
+export interface PhotoAssignment extends PublishedPhoto {
+	real?: PublishedPhoto;
 }
 
 export interface PhotoManifest {
