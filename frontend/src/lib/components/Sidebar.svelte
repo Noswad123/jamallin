@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { page } from '$app/stores';
-  import LogoMark from '$lib/components/LogoMark.svelte';
+  import orangeLogo from '$lib/assets/orange-logo.webp';
+  import blueLogo from '$lib/assets/blue-logo.webp';
 
   export let sections: { path: string; label: string }[] = [];
   let sidebarOpen = true;
@@ -8,22 +8,29 @@
 
 <aside class={`sidebar ${sidebarOpen ? 'open' : 'closed'}`}>
   <button
+    type="button"
     class="toggle"
     aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+    aria-expanded={sidebarOpen}
     title={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
     on:click={() => (sidebarOpen = !sidebarOpen)}
   >
-    <LogoMark />
+    <span class="sidebar-logo" aria-hidden="true">
+      <img class="logo-orange" src={orangeLogo} alt="" width="256" height="160" />
+      <img class="logo-blue" src={blueLogo} alt="" width="256" height="160" />
+    </span>
   </button>
 
   <a
     class="mobile-home-link"
-    class:home-active={$page.url.pathname === '/'}
     href="/"
     aria-label="Home"
     title="Home"
   >
-    <LogoMark />
+    <span class="sidebar-logo" aria-hidden="true">
+      <img class="logo-orange" src={orangeLogo} alt="" width="256" height="160" />
+      <img class="logo-blue" src={blueLogo} alt="" width="256" height="160" />
+    </span>
   </a>
 
   <nav class="nav" aria-hidden={!sidebarOpen}>
@@ -75,7 +82,6 @@
     justify-content: center;
     background: radial-gradient(circle at 50% 100%, rgba(255, 138, 61, 0.22), transparent 55%), rgba(5, 8, 18, 0.72);
     border: 1px solid var(--border-hot);
-    color: var(--sidebar-toggle-color);
     border-radius: 999px;
     width: var(--toggle-width);
     height: var(--toggle-height);
@@ -85,14 +91,9 @@
     box-shadow: inset 0 0 14px rgba(255, 138, 61, 0.1), var(--glow-hot);
     transition:
       border-color 0.2s ease,
-      color 0.2s ease,
       background 0.2s ease,
       box-shadow 0.2s ease,
       transform 0.24s ease-in-out;
-  }
-
-  .sidebar.open {
-    --sidebar-toggle-color: var(--ember-hot);
   }
 
   .sidebar.open .toggle {
@@ -101,18 +102,50 @@
     );
   }
 
-  .sidebar.closed {
-    --sidebar-toggle-color: var(--frost-soft);
-  }
-
-  .toggle:hover {
+  .toggle:hover,
+  .toggle:focus-visible {
     border-color: var(--frost-soft);
-    color: var(--frost-soft);
     background: radial-gradient(circle at 50% 100%, rgba(39, 168, 255, 0.2), transparent 55%), rgba(5, 8, 18, 0.72);
   }
 
   .mobile-home-link {
     display: none;
+  }
+
+  .sidebar-logo {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .sidebar-logo img {
+    grid-area: 1 / 1;
+    display: block;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transition: opacity 180ms ease;
+  }
+
+  .logo-blue {
+    opacity: 0;
+  }
+
+  :is(.toggle, .mobile-home-link):is(:hover, :focus-visible) .logo-orange {
+    opacity: 0;
+  }
+
+  :is(.toggle, .mobile-home-link):is(:hover, :focus-visible) .logo-blue {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar-logo img {
+      transition: none;
+    }
   }
 
   .nav {
@@ -210,13 +243,8 @@
       width: var(--toggle-width);
       height: var(--toggle-height);
       padding: 0.42rem 0.5rem;
-      color: var(--frost-soft);
       text-decoration: none;
       flex: 0 0 auto;
-    }
-
-    .mobile-home-link.home-active {
-      color: var(--ember-hot);
     }
 
     .nav {
