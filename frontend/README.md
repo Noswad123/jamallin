@@ -1,38 +1,103 @@
-# sv
+# Personal website frontend
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+The Svelte 5/SvelteKit frontend for this personal website, using TypeScript,
+Tailwind CSS, and Vite. See the [project README](../README.md) and
+[documentation index](../docs/index.md) for the wider project.
 
-## Creating a project
+## Setup and development
 
-If you're seeing this, you've probably already done this step. Congrats!
+Use Node **22.12.0**, pinned in [package.json](package.json) via Volta and used
+by the repository's Docker build. The commands below run from `frontend/`.
+For initial setup, start at the repository root:
 
 ```sh
-# create a new project in the current directory
-npx sv create
-
-# create a new project in my-app
-npx sv create my-app
+cd frontend
+npm ci
 ```
 
-## Developing
+`npm ci` installs the locked dependencies; the package's `prepare` script also
+runs SvelteKit sync to generate local configuration.
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+Start the development server:
 
 ```sh
 npm run dev
 
-# or start the server and open the app in a new browser tab
+# Or open the site in a new browser tab:
 npm run dev -- --open
 ```
 
-## Building
+Use the URL printed by Vite (normally `http://127.0.0.1:5173`). The dev server
+is configured to bind to `127.0.0.1`; keep it loopback-only for the local photo
+editor. On `/about`, **Photo mode** can write photo assignments and optimized
+exports to the working tree. See the [photo placement guide](../docs/guides/photo-placements.md)
+for authoring, SSH forwarding, privacy, and restart requirements.
 
-To create a production version of your app:
+## Checks
+
+```sh
+npm run check
+npm run check:watch
+npm run lint
+```
+
+- `check` runs SvelteKit sync and Svelte/TypeScript diagnostics using `tsconfig.json`.
+- `check:watch` runs those diagnostics in watch mode.
+- `lint` checks formatting with Prettier; it is not a separate ESLint check.
+  `npm run format` rewrites files across the frontend, so use it only when you
+  intend those formatting changes.
+
+## Build and preview
 
 ```sh
 npm run build
+npm run preview
 ```
 
-You can preview the production build with `npm run preview`.
+The build uses the already-configured `@sveltejs/adapter-static` and prerendering
+to write the static site to `build/`; no adapter installation is needed.
+Preview serves an existing production build locally at the URL Vite prints.
+It does not rebuild the site or deploy it. Neither preview nor production includes
+the photo toolbar or editor write endpoints.
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+The repository's Docker build copies `frontend/build/` into the backend's
+`static/` directory. Running the Python backend alone does not build or serve the
+current frontend source; use Vite for frontend development.
+
+## Focused tests
+
+The scripts in [package.json](package.json) use Node's test runner with
+`--experimental-strip-types`:
+
+- `npm run test:invitations` checks invitation compilation and the SSR/ARIA contract.
+  See the [invitation guide](../docs/guides/invitations.md) for component usage
+  and browser checks still needed for interactive behavior.
+- `npm run test:photos` checks the photo editor using synthetic images, local HTTP
+  requests, storage/rollback checks, and rendered placeholder states. It needs no
+  real library photos; see the [photo placement guide](../docs/guides/photo-placements.md).
+
+Both suites require an owned, unique, disk-backed `TMPDIR`. First verify that
+`${XDG_CACHE_HOME:-$HOME/.cache}` is on disk rather than a RAM-backed filesystem
+and has sufficient free space (for example, inspect `df -hT` for that directory).
+Then, from `frontend/`, run either suite or both with cleanup:
+
+```sh
+(
+  set -eu
+  run_root="${XDG_CACHE_HOME:-$HOME/.cache}/agent-test-runs"
+  mkdir -p "$run_root"
+  TMPDIR=$(mktemp -d "$run_root/frontend-tests.XXXXXX")
+  export TMPDIR
+  trap 'rm -rf -- "$TMPDIR"' EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
+  npm run test:invitations
+  npm run test:photos
+)
+```
+
+Tests remove their own fixtures; the subshell removes only its newly created run
+directory on exit, including test failure or catchable interruption. These are
+focused automated tests, not a substitute for browser interaction checks.
