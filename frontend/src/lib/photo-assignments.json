@@ -1,4 +1,59 @@
 {
 	"version": 1,
-	"slots": {}
+	"slots": {
+		"1": {
+			"src": "/images/slots/about-portrait.webp?v=3242c19024b829c8",
+			"alt": "Jamal posing with his arms outstretched.",
+			"width": 1600,
+			"height": 2124,
+			"sourceId": "52da595a7fb47ee4ad332d0cde4d28cf9ec198498b25afc271576aa0c79ef4df",
+			"filename": "about-portrait",
+			"maxWidth": 1600,
+			"real": {
+				"src": "/images/slots/about-portrait-real.webp?v=8e11b3172d627ec1",
+				"alt": "Jamal posing with his arms outstretched.",
+				"width": 1600,
+				"height": 2125,
+				"sourceId": "3799ae57c4e9a78220e06364433e7bab1131b76b81156ac9135cd0425ab185ae",
+				"filename": "about-portrait-real",
+				"maxWidth": 1600
+			}
+		},
+		"2": {
+			"src": "/images/slots/about-everyday.webp?v=1548e48b5fccb790",
+			"alt": "Lauren and Jamal smiling together above a riverside cityscape.",
+			"width": 1600,
+			"height": 2133,
+			"sourceId": "0f8b8a685e144525b8bc6d4d1c026f9293fd7fe50aef009997990f8049ce0061",
+			"filename": "about-everyday",
+			"maxWidth": 1600,
+			"real": {
+				"src": "/images/slots/about-everyday-real.webp?v=17180dbd92d8516c",
+				"alt": "Lauren and Jamal smiling together above a riverside cityscape.",
+				"width": 1600,
+				"height": 2133,
+				"sourceId": "60563debbcdd6f820bf1be24e9b5cdac542cd4b677f2ce8a280c683b36e8dc01",
+				"filename": "about-everyday-real",
+				"maxWidth": 1600
+			}
+		},
+		"3": {
+			"src": "/images/slots/about-next-chapter.webp?v=a7c21547948ef445",
+			"alt": "Jamal beside a golden pavilion and pine trees in Japan.",
+			"width": 1600,
+			"height": 2133,
+			"sourceId": "8c2eaf8ee6f354c477eb333bdd0469e330c37c8c2c1ba1ebc0fd6bfb1ae6ff6b",
+			"filename": "about-next-chapter",
+			"maxWidth": 1600,
+			"real": {
+				"src": "/images/slots/about-next-chapter-real.webp?v=e199044234fbee0a",
+				"alt": "Jamal beside a golden pavilion and pine trees in Japan.",
+				"width": 1200,
+				"height": 1600,
+				"sourceId": "ac9d1088ba8a06ab49133cac49675f5062c79bf16b2406a8705370d2704c4e04",
+				"filename": "about-next-chapter-real",
+				"maxWidth": 1600
+			}
+		}
+	}
 }

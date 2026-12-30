@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtemp, mkdir, readFile, writeFile, readdir, rm, symlink, chmod } from 'node:fs/promises';
+import fs from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
 import { createServer, request } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -51,11 +53,15 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }, populate
 	return { root, editor, input, original, warnings };
 }
 
-test('empty library works; exact two-slot identities are stable', async (t) => {
+test('empty library works; exact three-slot identities are stable', async (t) => {
 	const { editor } = await fixture(t, false);
 	assert.deepEqual(await editor.library(), { images: [], manifest: { version: 1, slots: {} } });
-	assert.deepEqual(photoSlots, { about: { portrait: 1, everyday: 2 } });
-	assert.deepEqual(photoSlotNames, { 1: 'about-portrait', 2: 'about-everyday' });
+	assert.deepEqual(photoSlots, { about: { portrait: 1, everyday: 2, nextChapter: 3 } });
+	assert.deepEqual(photoSlotNames, {
+		1: 'about-portrait',
+		2: 'about-everyday',
+		3: 'about-next-chapter'
+	});
 	assert.deepEqual((await editor.empty({ slot: 1 })).manifest.emptySlots, [1]);
 });
 
@@ -123,9 +129,298 @@ test('empty and placeholder transitions persist and preserve other slots and ori
 	assert.deepEqual(await readFile(path.join(root, sourceDirectory, 'ROTATED.JPG')), original);
 });
 
+test('third slot persists, empties and clears without changing existing slots or originals', async (t) => {
+	const { root, editor, input, original } = await fixture(t);
+	await editor.assign(input);
+	const existing = (await editor.assign({ ...input, slot: 2 })).manifest.slots;
+	const firstBytes = await readFile(rendered(root, existing['1'].src));
+	const secondBytes = await readFile(rendered(root, existing['2'].src));
+	const slot = photoSlots.about.nextChapter;
+	const saved = (await editor.assign({ ...input, slot })).manifest.slots['3'];
+	assert.equal(saved.filename, 'about-next-chapter');
+	assert.match(saved.src, /^\/images\/slots\/about-next-chapter\.webp\?v=[a-f0-9]{16}$/);
+	const reloaded = createPhotoEditor(root);
+	assert.deepEqual((await reloaded.library()).manifest.slots, { ...existing, '3': saved });
+	const empty = (await reloaded.empty({ slot })).manifest;
+	assert.deepEqual(empty, { version: 1, slots: existing, emptySlots: [3] });
+	await assert.rejects(readFile(rendered(root, saved.src)), { code: 'ENOENT' });
+	assert.deepEqual((await createPhotoEditor(root).library()).manifest, empty);
+	assert.deepEqual((await reloaded.clear({ slot })).manifest, { version: 1, slots: existing });
+	await reloaded.assign({ ...input, slot });
+	assert.deepEqual((await reloaded.clear({ slot })).manifest, { version: 1, slots: existing });
+	await assert.rejects(readFile(rendered(root, saved.src)), { code: 'ENOENT' });
+	assert.deepEqual(await readFile(rendered(root, existing['1'].src)), firstBytes);
+	assert.deepEqual(await readFile(rendered(root, existing['2'].src)), secondBytes);
+	assert.deepEqual(await readFile(path.join(root, sourceDirectory, 'ROTATED.JPG')), original);
+});
+
+test('paired exports reload, preserve omitted real exactly, remove explicitly and keep filenames bounded', async (t) => {
+	const { root, editor, input, original } = await fixture(t);
+	const small = (await editor.library()).images.find((photo) => photo.name === 'small.png')!;
+	const pair = { ...input, realSourceId: input.sourceId };
+	const saved = (await editor.assign(pair)).manifest.slots['1'];
+	assert.equal(saved.real!.filename, 'about-portrait-real');
+	assert.match(saved.real!.src, /^\/images\/slots\/about-portrait-real\.webp\?v=[a-f0-9]{16}$/);
+	assert.equal(saved.real!.alt, input.alt);
+	assert.equal(saved.real!.width, 640);
+	assert.equal(saved.real!.height, 960);
+	assert.equal(saved.real!.maxWidth, input.maxWidth);
+	assert.equal(Object.hasOwn(saved.real!, 'real'), false);
+	const bytes = await readFile(rendered(root, saved.real!.src));
+	const metadata = await sharp(bytes).metadata();
+	assert.equal(metadata.format, 'webp');
+	assert.equal(metadata.exif, undefined);
+	const reloaded = createPhotoEditor(root);
+	assert.deepEqual((await reloaded.library()).manifest.slots['1'], saved);
+	const omitted = (
+		await reloaded.assign({ ...input, sourceId: small.id, maxWidth: 320, alt: 'Changed' })
+	).manifest.slots['1'];
+	assert.deepEqual(omitted.real, saved.real);
+	assert.deepEqual(await readFile(rendered(root, saved.real!.src)), bytes);
+	const resized = (await reloaded.assign({ ...pair, maxWidth: 320, alt: 'Shared alt' })).manifest
+		.slots['1'];
+	assert.notEqual(resized.src, saved.src);
+	assert.notEqual(resized.real!.src, saved.real!.src);
+	assert.equal(resized.real!.alt, resized.alt);
+	assert.equal(resized.real!.maxWidth, resized.maxWidth);
+	assert.equal(
+		(await reloaded.assign({ ...pair, maxWidth: 320 })).manifest.slots['1'].real!.src,
+		resized.real!.src
+	);
+	assert.deepEqual((await readdir(path.join(root, 'static/images/slots'))).sort(), [
+		'about-portrait-real.webp',
+		'about-portrait.webp'
+	]);
+	const removed = (await reloaded.assign({ ...input, realSourceId: null })).manifest.slots['1'];
+	assert.equal(Object.hasOwn(removed, 'real'), false);
+	await assert.rejects(readFile(rendered(root, saved.real!.src)), { code: 'ENOENT' });
+	assert.deepEqual((await createPhotoEditor(root).library()).manifest.slots['1'], removed);
+	assert.deepEqual(await readFile(path.join(root, sourceDirectory, 'ROTATED.JPG')), original);
+});
+
+test('clear and empty remove both variants and preserve other assignments', async (t) => {
+	const { root, editor, input } = await fixture(t);
+	const other = (await editor.assign({ ...input, slot: 2 })).manifest.slots['2'];
+	for (const slot of [1, 3]) {
+		for (const action of ['clear', 'empty'] as const) {
+			const saved = (await editor.assign({ ...input, slot, realSourceId: input.sourceId })).manifest
+				.slots[String(slot)];
+			const result = (await editor[action]({ slot })).manifest;
+			assert.equal(result.slots[String(slot)], undefined);
+			assert.deepEqual(result.slots['2'], other);
+			assert.equal(result.emptySlots?.includes(slot) ?? false, action === 'empty');
+			for (const photo of [saved, saved.real!])
+				await assert.rejects(readFile(rendered(root, photo.src)), { code: 'ENOENT' });
+			assert.deepEqual((await createPhotoEditor(root).library()).manifest, result);
+		}
+	}
+});
+
+test('validates realSourceId presence and nested canonical published-photo fields without mutations', async (t) => {
+	const { root, editor, input } = await fixture(t);
+	const saved = (await editor.assign({ ...input, realSourceId: input.sourceId })).manifest;
+	const before = await readFile(path.join(root, manifestFile));
+	const primary = await readFile(rendered(root, saved.slots['1'].src));
+	for (const realSourceId of [
+		undefined,
+		false,
+		42,
+		{},
+		[],
+		'',
+		'../escape',
+		'A'.repeat(64),
+		input.sourceId + '\n'
+	])
+		await assert.rejects(editor.assign({ ...input, maxWidth: 320, realSourceId }), { status: 400 });
+	await assert.rejects(editor.assign({ ...input, maxWidth: 320, realSourceId: 'a'.repeat(64) }), {
+		status: 404
+	});
+	assert.deepEqual(await readFile(path.join(root, manifestFile)), before);
+	assert.deepEqual(await readFile(rendered(root, saved.slots['1'].src)), primary);
+	const photo = saved.slots['1'].real!;
+	const malformed = [
+		null,
+		false,
+		[],
+		{},
+		{ ...photo, src: saved.slots['1'].src },
+		{ ...photo, src: photo.src.replace('portrait-real', 'everyday-real') },
+		{ ...photo, src: photo.src + '&extra=1' },
+		{ ...photo, src: photo.src + '\n' },
+		{ ...photo, filename: 'about-portrait' },
+		{ ...photo, filename: 'about-everyday-real' },
+		{ ...photo, real: photo },
+		{ ...photo, real: null },
+		{ ...photo, alt: null },
+		{ ...photo, alt: 'x'.repeat(501) },
+		{ ...photo, width: 0 },
+		{ ...photo, height: 1.5 },
+		{ ...photo, maxWidth: null },
+		{ ...photo, maxWidth: 319 },
+		{ ...photo, sourceId: null },
+		{ ...photo, sourceId: '../escape' },
+		{ ...photo, sourceId: photo.sourceId + '\n' }
+	];
+	for (const real of malformed) {
+		const broken = JSON.stringify({ ...saved, slots: { '1': { ...saved.slots['1'], real } } });
+		await writeFile(path.join(root, manifestFile), broken);
+		await assert.rejects(editor.library(), /Invalid photo manifest/);
+		await assert.rejects(editor.assign(input), /Invalid photo manifest/);
+		await assert.rejects(editor.clear({ slot: 1 }), /Invalid photo manifest/);
+		await assert.rejects(editor.empty({ slot: 1 }), /Invalid photo manifest/);
+		assert.equal(await readFile(path.join(root, manifestFile), 'utf8'), broken);
+	}
+	await writeFile(path.join(root, manifestFile), before);
+	assert.deepEqual((await editor.library()).manifest, saved);
+});
+
+test('secondary decoding fails before either variant is written', async (t) => {
+	const { root, editor, input } = await fixture(t);
+	const small = (await editor.library()).images.find((photo) => photo.name === 'small.png')!;
+	const saved = (await editor.assign({ ...input, realSourceId: input.sourceId })).manifest.slots[
+		'1'
+	];
+	const before = await readFile(path.join(root, manifestFile));
+	const bytes = await readFile(rendered(root, saved.src));
+	await writeFile(path.join(root, sourceDirectory, small.name), 'no longer an image');
+	await assert.rejects(editor.assign({ ...input, maxWidth: 320, realSourceId: small.id }));
+	assert.deepEqual(await readFile(rendered(root, saved.src)), bytes);
+	assert.deepEqual(await readFile(rendered(root, saved.real!.src)), bytes);
+	assert.deepEqual(await readFile(path.join(root, manifestFile)), before);
+});
+
+test('preflights secondary foreign files and symlinks; reset preserves unowned secondary outputs', async (t) => {
+	const { root, editor, input, original } = await fixture(t);
+	const pair = { ...input, realSourceId: input.sourceId };
+	const saved = (await editor.assign(pair)).manifest.slots['1'];
+	const primaryBytes = await readFile(rendered(root, saved.src));
+	const secondary = rendered(root, saved.real!.src);
+	for (const symlinked of [false, true]) {
+		await rm(secondary);
+		if (symlinked) await symlink(path.join(root, sourceDirectory, 'ROTATED.JPG'), secondary);
+		else await writeFile(secondary, 'foreign secondary');
+		const before = await readFile(path.join(root, manifestFile));
+		for (const extra of [{}, { realSourceId: null }, { realSourceId: input.sourceId }]) {
+			await assert.rejects(
+				editor.assign({ ...input, maxWidth: 320, ...extra }),
+				symlinked ? /Unsafe path/ : /not owned/
+			);
+			assert.deepEqual(await readFile(rendered(root, saved.src)), primaryBytes);
+			assert.deepEqual(await readFile(path.join(root, manifestFile)), before);
+		}
+		await editor[symlinked ? 'empty' : 'clear']({ slot: 1 });
+		assert.deepEqual(
+			await readFile(secondary),
+			symlinked ? original : Buffer.from('foreign secondary')
+		);
+		await assert.rejects(readFile(rendered(root, saved.src)), { code: 'ENOENT' });
+		// An unassigned secondary must also block a new primary, before it is created.
+		await assert.rejects(editor.assign(pair), symlinked ? /Unsafe path/ : /not owned/);
+		await assert.rejects(readFile(rendered(root, saved.src)), { code: 'ENOENT' });
+		await rm(secondary);
+		await editor.assign(pair);
+	}
+});
+
+test('second write/delete and manifest failures restore both outputs and recover the queue', async (t) => {
+	const { root, editor, input } = await fixture(t);
+	const pair = { ...input, realSourceId: input.sourceId };
+	const saved = (await editor.assign(pair)).manifest.slots['1'];
+	const primary = rendered(root, saved.src);
+	const secondary = rendered(root, saved.real!.src);
+	const before = await readFile(path.join(root, manifestFile));
+	const bytes = await readFile(primary);
+	for (const failure of ['second-write', 'second-delete', 'persist'] as const) {
+		for (const action of failure === 'second-write'
+			? (['assign'] as const)
+			: (['assign', 'clear', 'empty'] as const)) {
+			const method = failure === 'second-delete' ? 'unlink' : 'rename';
+			const original = fs[method];
+			let injected = false;
+			let firstChanged = false;
+			const mocked = t.mock.method(fs, method, async (...args: Parameters<typeof original>) => {
+				const target = String(method === 'rename' ? args[1] : args[0]);
+				const shouldFail =
+					!injected &&
+					target === (failure === 'persist' ? path.join(root, manifestFile) : secondary);
+				if (shouldFail) {
+					injected = true;
+					if (action === 'assign') firstChanged = !(await readFile(primary)).equals(bytes);
+					else
+						firstChanged = await readFile(primary).then(
+							() => false,
+							(error) => error.code === 'ENOENT'
+						);
+					throw new Error(`Injected ${failure}`);
+				}
+				return Reflect.apply(original, fs, args);
+			});
+			syncBuiltinESMExports();
+			try {
+				await assert.rejects(
+					action === 'assign'
+						? editor.assign({
+								...pair,
+								maxWidth: 320,
+								...(failure === 'second-delete' ? { realSourceId: null } : {})
+							})
+						: editor[action]({ slot: 1 }),
+					new RegExp(`Injected ${failure}`)
+				);
+				assert.equal(injected, true);
+				assert.equal(firstChanged, true, 'Failure must occur after primary mutation');
+			} finally {
+				mocked.mock.restore();
+				syncBuiltinESMExports();
+			}
+			assert.deepEqual(await readFile(primary), bytes);
+			assert.deepEqual(await readFile(secondary), bytes);
+			assert.deepEqual(await readFile(path.join(root, manifestFile)), before);
+			assert.deepEqual((await readdir(path.dirname(primary))).sort(), [
+				'about-portrait-real.webp',
+				'about-portrait.webp'
+			]);
+			assert.deepEqual((await editor.assign(pair)).manifest.slots['1'], saved);
+		}
+	}
+	// Failed publication of a completely new pair must leave neither export behind.
+	for (const method of ['link', 'rename'] as const) {
+		const original = fs[method];
+		let injected = false;
+		const mocked = t.mock.method(fs, method, async (...args: Parameters<typeof original>) => {
+			const target =
+				method === 'link'
+					? path.join(root, 'static/images/slots/about-next-chapter-real.webp')
+					: path.join(root, manifestFile);
+			if (String(args[1]) === target) {
+				injected = true;
+				assert.ok(
+					(await readFile(path.join(root, 'static/images/slots/about-next-chapter.webp'))).length
+				);
+				throw new Error('Injected new-pair publication');
+			}
+			return Reflect.apply(original, fs, args);
+		});
+		syncBuiltinESMExports();
+		try {
+			await assert.rejects(editor.assign({ ...pair, slot: 3 }), /Injected new-pair publication/);
+			assert.equal(injected, true);
+		} finally {
+			mocked.mock.restore();
+			syncBuiltinESMExports();
+		}
+		assert.deepEqual((await readdir(path.dirname(primary))).sort(), [
+			'about-portrait-real.webp',
+			'about-portrait.webp'
+		]);
+		assert.deepEqual(await readFile(path.join(root, manifestFile)), before);
+	}
+});
+
 test('rejects nonmember slots, unsafe inputs and malformed manifests without resetting user data', async (t) => {
 	const { root, editor, input } = await fixture(t);
-	for (const slot of [0, 3, 12, 34, 35, 1.5, '1', null, true]) {
+	for (const slot of [0, 4, 12, 34, 35, 1.5, '1', null, true]) {
 		await assert.rejects(editor.assign({ ...input, slot }), { status: 400 });
 		await assert.rejects(editor.clear({ slot }), { status: 400 });
 		await assert.rejects(editor.empty({ slot }), { status: 400 });
@@ -141,9 +436,9 @@ test('rejects nonmember slots, unsafe inputs and malformed manifests without res
 		'{',
 		'{"version":2,"slots":{}}',
 		'{"version":1,"slots":[]}',
-		JSON.stringify({ ...saved, slots: { '3': saved.slots['1'] } }),
+		JSON.stringify({ ...saved, slots: { '4': saved.slots['1'] } }),
 		JSON.stringify({ ...saved, slots: { '2': saved.slots['1'] } }),
-		...[null, [1], [3], [2, 2], ['2']].map((emptySlots) => JSON.stringify({ ...saved, emptySlots }))
+		...[null, [1], [4], [2, 2], ['2']].map((emptySlots) => JSON.stringify({ ...saved, emptySlots }))
 	]) {
 		await writeFile(target, broken);
 		await assert.rejects(editor.library());
@@ -430,6 +725,31 @@ test('placeholder renders numbered, assigned and empty states with stable ratio 
 		assert.match(assigned, /alt="A portrait"/);
 		assert.match(assigned, /aspect-ratio: 4 \/ 5/);
 		assert.doesNotMatch(assigned, /class="photo-number/);
+		assert.doesNotMatch(assigned, /class="photo-reveal"/);
+		const paired = html({
+			version: 1,
+			slots: {
+				'1': {
+					src: '/images/slots/about-portrait.webp?v=abc',
+					alt: 'A portrait',
+					width: 400,
+					height: 500,
+					real: {
+						src: '/images/slots/about-portrait-real.webp?v=def',
+						alt: 'A portrait',
+						width: 400,
+						height: 500
+					}
+				}
+			}
+		});
+		assert.match(paired, /class="real-photo[^>]*alt=""[^>]*aria-hidden="true"/);
+		assert.match(paired, /aria-label="Original photo: A portrait"/);
+		assert.doesNotMatch(paired, /View cyber|View original|class="photo-hint"/);
+		assert.match(paired, /aria-pressed="false"/);
+		assert.match(paired, /aria-disabled="true"/);
+		assert.doesNotMatch(paired, /class="[^"]*showing-real/);
+		assert.equal(paired.match(/alt="A portrait"/g)?.length, 1);
 		const empty = html({ version: 1, slots: {}, emptySlots: [1] });
 		assert.doesNotMatch(empty, /<img|class="photo-number|class="photo-label/);
 		assert.match(empty, /aspect-ratio: 4 \/ 3/);
@@ -437,4 +757,5 @@ test('placeholder renders numbered, assigned and empty states with stable ratio 
 	}
 	assert.match(source, /min-width: 0/);
 	assert.match(source, /object-fit: cover/);
+	assert.match(source, /prefers-reduced-motion: reduce/);
 });

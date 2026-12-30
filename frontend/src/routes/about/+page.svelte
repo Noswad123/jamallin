@@ -40,10 +40,17 @@
 
 <main class="about-page main-content">
   <section class="about-intro" aria-labelledby="about-heading">
+    <figure class="about-portrait">
+      <PhotoPlaceholder
+        number={photoSlots.about.portrait}
+        label="About · portrait"
+        aspectRatio="4 / 5"
+      />
+    </figure>
     <div class="about-introduction">
       <header class="about-header">
         <h1 id="about-heading" class="about-heading">Nice to meet you.</h1>
-        <p class="about-subheading">I’m Jamal.</p>
+        <p class="conversation-heading">I’m Jamal.</p>
       </header>
       <div class="about-prose">
         <p>
@@ -52,18 +59,11 @@
         </p>
       </div>
     </div>
-    <figure class="about-portrait">
-      <PhotoPlaceholder
-        number={photoSlots.about.portrait}
-        label="About · portrait"
-        aspectRatio="4 / 5"
-      />
-    </figure>
   </section>
 
   <section class="about-everyday" aria-label="Outside of work">
     <div class="about-prose">
-        <p class="about-subheading">Life is Sweet.</p>
+        <p class="conversation-heading">Life is Sweet.</p>
       <p>
         Outside of work, I read. I'm trying to get to 24 books per year.
         {#if musicList && musicOpinion}
@@ -145,23 +145,41 @@
           </p>
         </div>
       </aside>
+
+          <p>
+            I refer to these activities as <strong>CARAMEL</strong> (Coding, Amusement, Reading, Action, Music, Exercise, and Love)
+            This acronym helps keep me focused on things that matter most to me.
+          </p>
     </div>
     <figure class="about-snapshot">
       <PhotoPlaceholder
         number={photoSlots.about.everyday}
         label="About · everyday life"
-        aspectRatio="4 / 3"
+        aspectRatio="3 / 4"
       />
     </figure>
   </section>
 
-  <section class="about-closing about-prose" aria-label="A little CARAMEL">
-    <p>
-      I refer to these activities as <strong>CARAMEL</strong>. It stands for Coding, Amusement, Reading, Action, Music, Exercise, and Love.
-      This acronym helps keep me focused on things that matter most to me.
-    </p>
-    <p>
-    </p>
+  <section class="about-next-chapter" aria-labelledby="next-chapter-heading">
+    <figure class="about-snapshot">
+      <PhotoPlaceholder
+        number={photoSlots.about.nextChapter}
+        label="About · next chapter"
+        aspectRatio="3 / 4"
+      />
+    </figure>
+    <div class="about-closing about-prose">
+      <h2 id="next-chapter-heading" class="conversation-heading">Still figuring it out.</h2>
+      <p>
+        My nieces and nephew are growing up. Family and friendships look different than they did a
+        few years ago. I’m changing too, physically and otherwise. There’s always something new to
+        get used to.
+      </p>
+      <p>
+        You can only prepare for so much. The rest is figuring out what to do with what happens,
+        good or bad. I don’t always do that gracefully, but I’m learning. Sometimes after the fact.
+      </p>
+    </div>
   </section>
 
   <section class="about-social" aria-labelledby="your-turn-heading">
@@ -184,8 +202,8 @@
 
   .about-intro {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr);
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
     gap: clamp(1.5rem, 4vw, 2.5rem);
   }
 
@@ -194,6 +212,8 @@
     flex-direction: column;
     gap: var(--space-lg);
     min-width: 0;
+    width: 100%;
+    max-width: 60ch;
   }
 
   .about-header {
@@ -217,8 +237,7 @@
   }
 
   .about-portrait {
-    max-width: 19rem;
-    justify-self: end;
+    max-width: 48rem;
   }
 
   .about-portrait :global(.photo-placeholder) {
@@ -231,20 +250,16 @@
     left: 0.75rem;
   }
 
-  .about-everyday {
+  .about-everyday,
+  .about-next-chapter {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    grid-template-areas: 'photo copy';
-    align-items: start;
+    align-items: center;
     gap: clamp(1.5rem, 4vw, 2.5rem);
   }
 
-  .about-everyday > .about-prose {
-    grid-area: copy;
-  }
-
-  .about-snapshot {
-    grid-area: photo;
+  .about-everyday {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   }
 
   .about-prose {
@@ -274,7 +289,8 @@
   .conversation-heading {
     margin: 0;
     color: var(--text-main);
-    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+    font-weight: 500;
     line-height: var(--lh-heading);
     letter-spacing: -0.025em;
     text-shadow: none;
@@ -367,7 +383,6 @@
   }
 
   .about-closing {
-    align-self: center;
     width: 100%;
     max-width: 52ch;
   }
@@ -387,26 +402,10 @@
     gap: var(--space-stack-sm);
   }
 
-  .about-subheading {
-    margin: 0;
-    font-size: var(--fs-h3);
-    font-weight: 500;
-    color: var(--text-main);
-  }
-
   @container (max-width: 38rem) {
-    .about-intro,
-    .about-everyday {
+    .about-everyday,
+    .about-next-chapter {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .about-everyday {
-      grid-template-areas: 'copy' 'photo';
-    }
-
-    .about-portrait {
-      justify-self: center;
-      max-width: 16rem;
     }
 
     .about-snapshot {

@@ -8,6 +8,8 @@
 	let dialog: HTMLDialogElement;
 	let images = $state<SourcePhoto[]>([]);
 	let selectedId = $state('');
+	let realSelectedId = $state('');
+	let selectionTarget = $state<'cyber' | 'real'>('cyber');
 	let maxWidth = $state(1600);
 	let alt = $state('');
 	let search = $state('');
@@ -17,6 +19,8 @@
 	let notice = $state('');
 	let loadVersion = 0;
 	let selected = $derived(images.find((image) => image.id === selectedId));
+	let realSelected = $derived(images.find((image) => image.id === realSelectedId));
+	let missingReal = $derived(!!realSelectedId && !realSelected);
 	let slotName = $derived(editor.request ? photoSlotNames[editor.request.slot] : '');
 	let slotEmpty = $derived(
 		editor.request ? (editor.manifest.emptySlots?.includes(editor.request.slot) ?? false) : false
@@ -29,7 +33,7 @@
 		selected ? Math.round((selected.height * outputWidth) / selected.width) : 0
 	);
 	let valid = $derived(
-		!!selected && Number.isInteger(maxWidth) && maxWidth >= 320 && maxWidth <= 3840
+		!!selected && !missingReal && Number.isInteger(maxWidth) && maxWidth >= 320 && maxWidth <= 3840
 	);
 
 	$effect(() => {
@@ -66,6 +70,8 @@
 		error = '';
 		search = '';
 		selectedId = '';
+		realSelectedId = '';
+		selectionTarget = 'cyber';
 		try {
 			const data = await jsonRequest<PhotoLibrary>('library');
 			if (version !== loadVersion) return;
@@ -73,6 +79,7 @@
 			editor.manifest = data.manifest;
 			const current = data.manifest.slots[String(slot)];
 			selectedId = current?.sourceId ?? '';
+			realSelectedId = current?.real?.sourceId ?? '';
 			maxWidth = current?.maxWidth ?? 1600;
 			alt = current?.alt ?? label;
 		} catch (cause) {
@@ -100,6 +107,7 @@
 					: {
 							slot,
 							sourceId: selectedId,
+							realSourceId: realSelectedId || null,
 							maxWidth,
 							alt
 						}
@@ -159,7 +167,8 @@
 		>
 	</header>
 	<p class="editor-help">
-		Choose an original and size it for this fixed slot. Saving never modifies your original.
+		Choose a default/cyber photo and optionally a real photo shown on hover. Both use the same
+		maximum width and scene description. Saving never modifies your originals.
 	</p>
 	{#if error}<p class="editor-error" role="alert">{error}</p>{/if}
 	{#if loading}
@@ -167,6 +176,27 @@
 	{:else}
 		<div class="editor-body">
 			<section class="library" aria-label="Choose a source photo">
+				<fieldset class="selection-target" disabled={saving}>
+					<legend>Choose library selection target</legend>
+					<label>
+						<input
+							type="radio"
+							name="photo-selection-target"
+							bind:group={selectionTarget}
+							value="cyber"
+						/>
+						Default / cyber
+					</label>
+					<label>
+						<input
+							type="radio"
+							name="photo-selection-target"
+							bind:group={selectionTarget}
+							value="real"
+						/>
+						Real (optional, on hover)
+					</label>
+				</fieldset>
 				<label for="photo-search">Find a photo ({images.length} originals)</label>
 				<input
 					id="photo-search"
@@ -180,10 +210,13 @@
 						<button
 							type="button"
 							class="source-photo"
-							class:selected={image.id === selectedId}
-							aria-pressed={image.id === selectedId}
+							class:selected={image.id ===
+								(selectionTarget === 'cyber' ? selectedId : realSelectedId)}
+							aria-pressed={image.id ===
+								(selectionTarget === 'cyber' ? selectedId : realSelectedId)}
 							onclick={() => {
-								selectedId = image.id;
+								if (selectionTarget === 'cyber') selectedId = image.id;
+								else realSelectedId = image.id;
 							}}
 							disabled={saving}
 						>
@@ -210,20 +243,43 @@
 				{#if slotEmpty}<p class="shared-note">
 						This slot is empty. Choose a photo or restore its numbered placeholder below.
 					</p>{/if}
+				<h3>Default / cyber photo</h3>
 				{#if selected}
-					<img
-						class="selected-preview"
-						src={selected.thumbnailUrl}
-						alt={`Selected original: ${selected.name}`}
-					/>
+					<img class="selected-preview" src={selected.thumbnailUrl} alt="" />
 					<p class="source-name">
 						{selected.name} &middot; {selected.width} &times; {selected.height}
 					</p>
 				{:else}<p>Select a photo from the library to preview and assign it.</p>{/if}
-				<label for="slot-filename">Slot output (fixed by placement)</label>
+				<h3>Real photo (optional, on hover)</h3>
+				{#if realSelected}
+					<img class="selected-preview" src={realSelected.thumbnailUrl} alt="" />
+					<p class="source-name">
+						{realSelected.name} &middot; {realSelected.width} &times; {realSelected.height}
+					</p>
+				{:else if missingReal}
+					<p class="editor-error" role="alert">
+						The saved real source ({realSelectedId}) is unavailable in the local library. Select the
+						Real target and choose a replacement, or remove the real photo before saving.
+					</p>
+				{:else}
+					<p>No real photo selected. The default/cyber photo will remain visible on hover.</p>
+				{/if}
+				{#if realSelectedId}
+					<button
+						type="button"
+						class="quiet"
+						disabled={saving}
+						onclick={() => (realSelectedId = '')}>Remove real photo</button
+					>
+				{/if}
+				<label for="slot-filename">Default / cyber output (fixed by placement)</label>
 				<input id="slot-filename" value={`/images/slots/${slotName}.webp`} readonly />
+				{#if realSelectedId}
+					<label for="real-slot-filename">Real output (on hover)</label>
+					<input id="real-slot-filename" value={`/images/slots/${slotName}-real.webp`} readonly />
+				{/if}
 				<small>Repeated saves replace this slot's export, not your original.</small>
-				<label for="photo-width">Maximum width (pixels)</label>
+				<label for="photo-width">Maximum width for both variants (pixels)</label>
 				<input
 					id="photo-width"
 					type="number"
@@ -239,13 +295,14 @@
 					display to fit its box.</small
 				>
 				{#if selected}<p class="output-size">
-						Output: {outputWidth} &times; {outputHeight} px &middot; WebP
+						Default / cyber output: {outputWidth} &times; {outputHeight} px &middot; WebP
 					</p>{/if}
-				<label for="photo-alt">Image description (alt text)</label>
+				<label for="photo-alt">Shared scene description (alt text)</label>
 				<textarea id="photo-alt" bind:value={alt} maxlength="500" rows="3" disabled={saving}
 				></textarea>
 				<small
-					>Describe the picture for screen readers. Leave blank only for a decorative image.</small
+					>Describe the scene shared by both variants once for screen readers, not the hover effect.
+					Leave blank only for a decorative image.</small
 				>
 				<div class="save-actions">
 					<button type="submit" disabled={!valid || saving}
@@ -366,6 +423,23 @@
 	.library,
 	.photo-settings {
 		min-width: 0;
+	}
+	.selection-target {
+		margin: 0;
+		padding: 0.7rem;
+		border: 1px solid var(--border-dim);
+		border-radius: var(--radius-sm);
+		font-size: 0.8rem;
+	}
+	.selection-target label {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0.4rem 0;
+		min-height: 2.75rem;
+	}
+	.selection-target input {
+		width: auto;
 	}
 	label {
 		display: block;
