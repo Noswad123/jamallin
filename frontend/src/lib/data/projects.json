@@ -8,12 +8,12 @@
     "techStack": ["Svelte", "CSS", "Python"]
   },
   {
-    "title": "Jamal Arcana",
+    "title": "Lore For Arcana",
     "status": "Done-ish",
     "statusType": "done",
     "description": "A fantasy-inspired ecosystem of local-first tools for navigation, workflow summoning, and knowledge craft.",
     "githubUrl": "https://github.com/Noswad123/arcana",
-    "loreSlug": "jamal-arcana",
+    "loreSlug": "arcana",
     "techStack": ["Bash", "CLI", "Documentation"]
   },
   {
@@ -26,8 +26,8 @@
   },
   {
     "title": "Coven",
-    "status": "Done",
-    "statusType": "done",
+    "status": "Adding New Features",
+    "statusType": "in-progress",
     "description": "Create and operate magic-themed multi-agent workspaces backed by Kitsune.",
     "githubUrl": "https://github.com/Noswad123/coven",
     "techStack": ["bash", "Python"]
@@ -121,12 +121,12 @@
     "techStack": ["TBD"]
   },
   {
-    "title": "Sagebond",
-    "status": "Not Started",
+    "title": "Sagebound",
+    "status": "WIP",
     "statusType": "todo",
     "description": "An app to help mentors and mentees connect",
-    "githubUrl": "https://github.com/Noswad123/sagebond",
-    "techStack": ["TBD"]
+    "githubUrl": "https://github.com/Noswad123/sagebound",
+    "techStack": ["Go", "TypeScript", "Svelte"]
   },
   {
     "title": "Top 5",
@@ -163,7 +163,7 @@
   },
   {
     "title": "Kitsune",
-    "status": "WIP",
+    "status": "Adding New Features",
     "statusType": "in-progress",
     "description": "A multiplexer companion for named, composable working-session kits.",
     "githubUrl": "https://github.com/Noswad123/kitsune",
