@@ -1,7 +1,7 @@
 <script lang="ts">
   import { browser } from '$app/environment';
   import { marked } from 'marked';
-  import { isKnownLoreSlug, type LoreSource } from '$lib/data/loreSources';
+  import { isKnownLoreSlug, loreRepository, type LoreSource } from '$lib/data/loreSources';
   import type { PageData } from './$types';
 
   export let data: PageData;
@@ -132,7 +132,7 @@
     <p class="lore-source">
       Source:
       <a href={data.source.sourceWebUrl} target="_blank" rel="noreferrer">
-        Noswad123/jamal-arcana {data.source.sourcePath}
+        {loreRepository} {data.source.sourcePath}
       </a>
     </p>
   </article>

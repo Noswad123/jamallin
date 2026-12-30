@@ -12,7 +12,7 @@
     "status": "Done-ish",
     "statusType": "done",
     "description": "A fantasy-inspired ecosystem of local-first tools for navigation, workflow summoning, and knowledge craft.",
-    "githubUrl": "https://github.com/Noswad123/jamal-arcana",
+    "githubUrl": "https://github.com/Noswad123/arcana",
     "loreSlug": "jamal-arcana",
     "techStack": ["Bash", "CLI", "Documentation"]
   },

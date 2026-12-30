@@ -14,8 +14,10 @@ export type LoreSource = {
   sourceRawRootUrl: string;
 };
 
-const jamalArcanaRawBase = 'https://raw.githubusercontent.com/Noswad123/jamal-arcana/HEAD';
-const jamalArcanaWebBase = 'https://github.com/Noswad123/jamal-arcana/blob/main';
+export const loreRepository = 'Noswad123/arcana';
+
+const arcanaRawBase = `https://raw.githubusercontent.com/${loreRepository}/HEAD`;
+const arcanaWebBase = `https://github.com/${loreRepository}/blob/main`;
 
 const knownLoreSlugs = [
   'aerospace',
@@ -55,10 +57,10 @@ export function getLoreSource(slug: string): LoreSource {
     slug,
     title: titleFromSlug(slug),
     sourcePath,
-    sourceMarkdownUrl: `${jamalArcanaRawBase}/${sourcePath}`,
-    sourceWebUrl: `${jamalArcanaWebBase}/${sourcePath}`,
-    sourceWebRootUrl: `${jamalArcanaWebBase}/`,
-    sourceRawRootUrl: `${jamalArcanaRawBase}/`
+    sourceMarkdownUrl: `${arcanaRawBase}/${sourcePath}`,
+    sourceWebUrl: `${arcanaWebBase}/${sourcePath}`,
+    sourceWebRootUrl: `${arcanaWebBase}/`,
+    sourceRawRootUrl: `${arcanaRawBase}/`
   };
 }
 

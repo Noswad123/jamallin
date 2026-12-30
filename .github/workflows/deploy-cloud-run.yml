@@ -40,6 +40,10 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: Test lore sources
+        working-directory: frontend
+        run: npm run test:lore
+
       - name: Check frontend
         working-directory: frontend
         run: npm run check

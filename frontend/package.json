@@ -4,6 +4,7 @@
 	"version": "0.0.1",
 	"type": "module",
 	"scripts": {
+		"test:lore": "node --experimental-strip-types --test tools/lore-sources.test.ts",
 		"test:invitations": "node --experimental-strip-types --test tools/invitation.test.ts",
 		"test:photos": "node --experimental-strip-types --test tools/photo-editor.test.ts",
 		"dev": "vite dev",
