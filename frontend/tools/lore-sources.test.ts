@@ -17,7 +17,7 @@ const projects: LoreProject[] = JSON.parse(
 
 test('ecosystem and Homebrew project identities remain distinct', () => {
   assert.equal(loreRepository, 'Noswad123/arcana');
-  const ecosystem = projects.find((project) => project.loreSlug === 'jamal-arcana');
+  const ecosystem = projects.find((project) => project.loreSlug === 'arcana');
   const homebrew = projects.find(
     (project) => project.githubUrl === 'https://github.com/Noswad123/homebrew-arcana'
   );
@@ -27,21 +27,21 @@ test('ecosystem and Homebrew project identities remain distinct', () => {
   assert.notEqual(ecosystem, homebrew);
   assert.equal(ecosystem.githubUrl, `https://github.com/${loreRepository}`);
   // Repository renaming must not change the existing project query/lore route.
-  assert.equal(getProjectLoreSlug(ecosystem), 'jamal-arcana');
+  assert.equal(getProjectLoreSlug(ecosystem), 'arcana');
   assert.equal(getProjectLoreSlug(homebrew), 'homebrew-arcana');
 });
 
 test('existing canon route and filename use the renamed ecosystem repository', () => {
-  assert.ok(isKnownLoreSlug('jamal-arcana'));
-  assert.ok(getKnownLoreSlugs().includes('jamal-arcana'));
-  assert.deepEqual(getLoreSource('jamal-arcana'), {
-    slug: 'jamal-arcana',
+  assert.ok(isKnownLoreSlug('arcana'));
+  assert.ok(getKnownLoreSlugs().includes('arcana'));
+  assert.deepEqual(getLoreSource('arcana'), {
+    slug: 'arcana',
     title: 'Jamal Arcana',
-    sourcePath: 'docs/lore/canon/jamal-arcana.md',
+    sourcePath: 'docs/lore/canon/arcana.md',
     sourceMarkdownUrl:
-      'https://raw.githubusercontent.com/Noswad123/arcana/HEAD/docs/lore/canon/jamal-arcana.md',
+      'https://raw.githubusercontent.com/Noswad123/arcana/HEAD/docs/lore/canon/arcana.md',
     sourceWebUrl:
-      'https://github.com/Noswad123/arcana/blob/main/docs/lore/canon/jamal-arcana.md',
+      'https://github.com/Noswad123/arcana/blob/main/docs/lore/canon/arcana.md',
     sourceWebRootUrl: 'https://github.com/Noswad123/arcana/blob/main/',
     sourceRawRootUrl: 'https://raw.githubusercontent.com/Noswad123/arcana/HEAD/'
   });
@@ -53,7 +53,7 @@ test('all known lore pages and relative asset roots use the ecosystem, not the t
     assert.equal(source.slug, slug);
     assert.equal(
       source.sourcePath,
-      slug === 'jamal-arcana' ? 'docs/lore/canon/jamal-arcana.md' : `docs/lore/${slug}.md`
+      slug === 'arcana' ? 'docs/lore/canon/arcana.md' : `docs/lore/${slug}.md`
     );
     assert.equal(
       source.sourceMarkdownUrl,

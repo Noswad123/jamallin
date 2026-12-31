@@ -82,10 +82,10 @@
     sourcePath: string
   ): { path: string; search: string; hash: string } | null {
     try {
-      const base = `https://jamal-arcana.local/${sourcePath}`;
+      const base = `https://arcana.local/${sourcePath}`;
       const resolved = new URL(value, base);
 
-      if (resolved.origin !== 'https://jamal-arcana.local') {
+      if (resolved.origin !== 'https://arcana.local') {
         return null;
       }
 

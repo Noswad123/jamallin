@@ -140,7 +140,7 @@
             That led to <a href="/projects?project=kitsune">Kitsune</a>, my fork of Herdr. I separated
             agent management into <a href="/projects?project=coven">Coven</a> and worktree management
             into <a href="/projects?project=yggdrasil">Yggdrasil</a>. That’s the idea behind
-            <a href="/projects?project=jamal-arcana">Jamal Arcana</a>: tooling specific to me and my
+            <a href="/projects?project=arcana">Jamal Arcana</a>: tooling specific to me and my
             needs.
           </p>
         </div>

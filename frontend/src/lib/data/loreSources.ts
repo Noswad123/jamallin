@@ -47,7 +47,7 @@ const knownLoreSlugs = [
 ];
 
 const loreSourcePathBySlug: Record<string, string> = {
-  'jamal-arcana': 'docs/lore/canon/jamal-arcana.md'
+  'arcana': 'docs/lore/canon/arcana.md'
 };
 
 export function getLoreSource(slug: string): LoreSource {
