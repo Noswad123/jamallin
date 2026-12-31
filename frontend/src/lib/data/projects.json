@@ -20,7 +20,7 @@
     "title": "Arcana",
     "status": "Dev",
     "statusType": "in-progress",
-    "description": "Install, update, and check the Jamal Arcana tool ecosystem through a single Homebrew command.",
+    "description": "Install, update, and check the Arcana tool ecosystem through a single Homebrew command.",
     "githubUrl": "https://github.com/Noswad123/homebrew-arcana",
     "techStack": ["CLI", "Ruby", "Homebrew"]
   },
