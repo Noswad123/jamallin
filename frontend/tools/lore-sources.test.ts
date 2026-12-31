@@ -26,17 +26,17 @@ test('ecosystem and Homebrew project identities remain distinct', () => {
   assert.ok(homebrew);
   assert.notEqual(ecosystem, homebrew);
   assert.equal(ecosystem.githubUrl, `https://github.com/${loreRepository}`);
-  // Repository renaming must not change the existing project query/lore route.
+  // The renamed ecosystem and Homebrew tap must use distinct project/lore routes.
   assert.equal(getProjectLoreSlug(ecosystem), 'arcana');
   assert.equal(getProjectLoreSlug(homebrew), 'homebrew-arcana');
 });
 
-test('existing canon route and filename use the renamed ecosystem repository', () => {
+test('renamed canon route, title, and filename use the ecosystem repository', () => {
   assert.ok(isKnownLoreSlug('arcana'));
   assert.ok(getKnownLoreSlugs().includes('arcana'));
   assert.deepEqual(getLoreSource('arcana'), {
     slug: 'arcana',
-    title: 'Jamal Arcana',
+    title: 'Arcana',
     sourcePath: 'docs/lore/canon/arcana.md',
     sourceMarkdownUrl:
       'https://raw.githubusercontent.com/Noswad123/arcana/HEAD/docs/lore/canon/arcana.md',
