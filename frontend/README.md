@@ -51,11 +51,17 @@ npm run lint
 
 ```sh
 npm run build
+npm run test:static-routes
 npm run preview
 ```
 
 The build uses the already-configured `@sveltejs/adapter-static` and prerendering
 to write the static site to `build/`; no adapter installation is needed.
+Routes use trailing slashes so pages are emitted as directory indexes, such as
+`build/projects/index.html`, matching the Python server's `StaticFiles(html=True)`.
+Production redirects `/projects` to `/projects/` while preserving query parameters.
+`test:static-routes` checks the built indexes, including a nested lore page, and
+runs after the build in CI. It requires an existing build.
 Preview serves an existing production build locally at the URL Vite prints.
 It does not rebuild the site or deploy it. Neither preview nor production includes
 the photo toolbar or editor write endpoints.
